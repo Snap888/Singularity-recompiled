@@ -66,7 +66,7 @@ Unlike x86 emulators or translation layers such as Wine or Box64, **Singularity 
 ### Testing Status
 
 - **ARM Mali (MediaTek):** Tested on **MediaTek Dimensity 8350 (Mali-G615 MC6)** — playable at steady 60 FPS with `Max FPS` preset.
-- **Qualcomm Snapdragon (Adreno):** **Not yet tested.** The APK bundles a Turnip Vulkan driver and supports loading custom AdrenoTools `.zip` drivers in **Settings -> Vulkan Driver -> Custom .zip**. Feedback and logs from Snapdragon devices are welcome in [Issues](https://github.com/cosmo-jar/Singularity-recompiled/issues).
+- **Qualcomm Snapdragon (Adreno):** **tested.** Snapdragon 8 Gen 2, Qualcomm Snapdragon 7 Gen 3 (with [Last driver](https://github.com/K11MCH1/AdrenoToolsDrivers/releases)), Qualcomm Snapdragon 8 Elite - work. The APK bundles a Turnip Vulkan driver and supports loading custom AdrenoTools `.zip` drivers in **Settings -> Vulkan Driver -> Custom .zip**. Feedback and logs from Snapdragon devices are welcome in [Issues](https://github.com/cosmo-jar/Singularity-recompiled/issues).
 
 ### Recommended Custom Vulkan Drivers for Mali
 
@@ -78,6 +78,8 @@ If the game fails to launch or renders incorrectly with the built-in **PanVK** /
 | `mali-panvk-27.0.0-devel-r10.zip` | [JimVulkan/mali-panvk](https://github.com/JimVulkan/mali-panvk/releases) |
 | `panvk_faux123_v1.1.9.adpkg.zip` | [faux123/panvk-faux123-driver-rg556](https://github.com/faux123/panvk-faux123-driver-rg556/releases) |
 
+
+FOR ANDENO IF GAME DONT WORK: [Last driver](https://github.com/K11MCH1/AdrenoToolsDrivers/releases)
 ---
 
 ## Tools & Credits
