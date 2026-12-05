@@ -66,7 +66,7 @@
 ### Статус тестирования
 
 - **ARM Mali (MediaTek):** порт тестировался на **MediaTek Dimensity 8350 (Mali-G615 MC6)** — стабильные 60 FPS на пресете `Макс. FPS`.
-- **Qualcomm Snapdragon (Adreno):** **пока не тестировалось.** В APK уже встроен драйвер Turnip и поддерживается импорт кастомных `.zip` AdrenoTools в меню **Настройки -> Драйвер Vulkan -> Импорт .zip**. Отзывы и логи от владельцев устройств на Snapdragon приветствуются в [Issues](https://github.com/cosmo-jar/Singularity-recompiled/issues).
+- **Qualcomm Snapdragon (Adreno):** ** игра тестировалась.** Snapdragon 8 Gen 2, Qualcomm Snapdragon 7 Gen 3 (with [Last driver](https://github.com/K11MCH1/AdrenoToolsDrivers/releases)), Qualcomm Snapdragon 8 Elite - работает. В APK уже встроен драйвер Turnip и поддерживается импорт кастомных `.zip` AdrenoTools в меню **Настройки -> Драйвер Vulkan -> Импорт .zip**. Отзывы и логи от владельцев устройств на Snapdragon приветствуются в [Issues](https://github.com/cosmo-jar/Singularity-recompiled/issues).
 
 ### Рекомендуемые драйверы Vulkan для Mali
 
@@ -77,6 +77,8 @@
 | `Mesa-PanVK-Android-v26.3.1-795ca7ff-adrenotools.zip` | [zenithblue-oss/panvk-kbase-android](https://github.com/zenithblue-oss/panvk-kbase-android/releases) |
 | `mali-panvk-27.0.0-devel-r10.zip` | [JimVulkan/mali-panvk](https://github.com/JimVulkan/mali-panvk/releases) |
 | `panvk_faux123_v1.1.9.adpkg.zip` | [faux123/panvk-faux123-driver-rg556](https://github.com/faux123/panvk-faux123-driver-rg556/releases) |
+
+Для адрено если игра не работает: [Last driver](https://github.com/K11MCH1/AdrenoToolsDrivers/releases)
 
 ---
 
