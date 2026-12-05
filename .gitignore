@@ -1,0 +1,35 @@
+# Signing keys and secrets (NEVER commit!)
+*.json
+*.jks
+*.keystore
+*.pk8
+*.pem
+*.key
+
+# Built APKs and Android build artifacts
+*.apk
+*.aab
+*.dex
+*.so
+*.o
+*.a
+*.exe
+*.dll
+android_app/build/
+android_app/__pycache__/
+__pycache__/
+*.pyc
+
+# Working / generated / proprietary game data & third-party dumps
+work/
+base/
+android_app/res_icons/
+logs/
+*.log
+Screenshot_*.jpg
+Screenshot_*.png
+*.zip
+*.7z
+
+# Keep non-secret config JSONs explicitly if added later
+!.recomp.json
