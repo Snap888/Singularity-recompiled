@@ -13,8 +13,9 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
+import android.graphics.SurfaceTexture;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -30,7 +31,7 @@ import java.util.List;
  * with TouchPad + gamepad support, automatic PanVK/Turnip selection, and live log mirroring
  * to <gameDir>/last_log.txt.
  */
-public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
+public class PcGameActivity extends Activity implements TextureView.SurfaceTextureListener {
     private static final String TAG = "singularity_pc";
     private static native boolean nativeStart(String library, String[] args, String[] env);
     private static native int nativeExitCode();
@@ -56,7 +57,8 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
     private boolean showFps = true;
     private int targetW = 1280, targetH = 720;
     private final float[] fpsBuf = new float[5];
-    private SurfaceView view;
+    private TextureView view;
+    private Surface textureSurface;
     private final SparseIntArray padIndex = new SparseIntArray();
     private final int[] padButtons = new int[4];
     private final int[][] padAxes = new int[4][6];
@@ -118,9 +120,15 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         }
         computeTargetResolution(1);
         rootLayout = new FrameLayout(this);
-        view = new SurfaceView(this);
-        view.getHolder().addCallback(this);
-        rootLayout.addView(view);
+        /*
+         * TextureView keeps Vulkan output inside the app's normal composition
+         * path. Some Android HWC overlay paths show SurfaceView in screen
+         * recordings but leave the physical panel black.
+         */
+        view = new TextureView(this);
+        view.setOpaque(true);
+        view.setSurfaceTextureListener(this);
+        rootLayout.addView(view, new FrameLayout.LayoutParams(-1, -1));
         touchPad = new TouchPad(this, new TouchPad.Actions() {
             public void onKey(int vk, int scan, boolean extended, boolean down) {
                 if (started) nativeKey(vk, scan, extended, down);
@@ -243,8 +251,11 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
                 env.add("ME_PC_FPS_LIMIT=" + prefs.getInt("fps", 60));
                 env.add("ME_PC_FAST_OCCLUSION=" + (prefs.getBoolean("fastOcc", true) ? "1" : "0"));
                 if (prefs.getBoolean("hleDiag", false)) env.add("ME_PC_STALL_DUMP=1");
-                int up = prefs.getInt("upscaler", 0);
-                if (up > 0) env.add("ME_PC_UPSCALER=" + (up == 1 ? "fsr" : "sgsr"));
+                int up = Math.max(0, Math.min(2, prefs.getInt("upscaler", 0)));
+                String upscalerName = up == 1 ? "fsr" : (up == 2 ? "sgsr" : "off");
+                if (up > 0) env.add("ME_PC_UPSCALER=" + upscalerName);
+                Log.i(TAG, "Graphics output: upscaler=" + upscalerName
+                    + " surface=TextureView target=" + targetW + "x" + targetH);
                 GpuDriver.Info gpu = GpuDriver.resolve(this, prefs);
                 driverShort = gpu.id.toUpperCase(java.util.Locale.ROOT);
                 showFps = prefs.getBoolean("showFps", true);
@@ -616,9 +627,31 @@ public class PcGameActivity extends Activity implements SurfaceHolder.Callback {
         super.onPause();
     }
 
-    @Override public void surfaceCreated(SurfaceHolder h) { if (started || true) nativeSetSurface(h.getSurface()); }
-    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int ht) { nativeSetSurface(h.getSurface()); }
-    @Override public void surfaceDestroyed(SurfaceHolder h) { nativeSetSurface(null); }
+    @Override public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
+        if (textureSurface != null) textureSurface.release();
+        textureSurface = new Surface(surface);
+        Log.i(TAG, "TextureView surface available: " + width + "x" + height);
+        nativeSetSurface(textureSurface);
+    }
+
+    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
+        Log.i(TAG, "TextureView surface resized: " + width + "x" + height);
+        if (textureSurface != null) nativeSetSurface(textureSurface);
+    }
+
+    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
+        Log.i(TAG, "TextureView surface destroyed");
+        nativeSetSurface(null);
+        if (textureSurface != null) {
+            textureSurface.release();
+            textureSurface = null;
+        }
+        return true;
+    }
+
+    @Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {
+        // Intentionally empty: frame callbacks are not used for pacing.
+    }
 
     private void updateDevices() {
         boolean hasPad = false;

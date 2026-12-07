@@ -1,0 +1,152 @@
+name: Android APK (Docker)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_inputs_url:
+        description: "Private HTTPS URL to singularity-build-inputs.tar.gz (optional if repository variable is set)"
+        required: false
+        type: string
+  push:
+    branches: [main, "ci/**"]
+    paths:
+      - "android_app/**"
+      - ".github/workflows/android-apk-docker.yml"
+      - "Dockerfile.android"
+  pull_request:
+    branches: [main]
+    paths:
+      - "android_app/**"
+      - ".github/workflows/android-apk-docker.yml"
+      - "Dockerfile.android"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      BUILD_INPUTS_URL: ${{ inputs.build_inputs_url || vars.SINGULARITY_BUILD_INPUTS_URL }}
+      BUILD_INPUTS_TOKEN: ${{ secrets.SINGULARITY_BUILD_INPUTS_TOKEN }}
+      SIGNING_KEY_B64: ${{ secrets.SINGULARITY_SIGNING_KEY_JSON_B64 }}
+
+    steps:
+      - name: Download source archive
+        shell: bash
+        env:
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          mkdir -p source
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://codeload.github.com/Snap888/Singularity-recompiled/tar.gz/refs/heads/${SOURCE_REF}" \
+            -o /tmp/singularity-source.tar.gz
+          tar -xzf /tmp/singularity-source.tar.gz --strip-components=1 -C source
+          cp -a source/. .
+          rm -rf source /tmp/singularity-source.tar.gz
+
+      - name: Validate private build-input location
+        shell: bash
+        run: |
+          if [[ -z "${BUILD_INPUTS_URL}" ]]; then
+            echo "::error::Set repository variable SINGULARITY_BUILD_INPUTS_URL to a private HTTPS URL for the build-inputs .tar.gz archive."
+            exit 1
+          fi
+          case "${BUILD_INPUTS_URL}" in
+            https://*) ;;
+            *) echo "::error::Build inputs must be downloaded over HTTPS."; exit 1 ;;
+          esac
+
+      - name: Download private build inputs
+        shell: bash
+        run: |
+          mkdir -p work
+          if [[ -n "${BUILD_INPUTS_TOKEN}" ]]; then
+            curl --fail --location --retry 3 --silent --show-error \
+              -H "Authorization: Bearer ${BUILD_INPUTS_TOKEN}" \
+              "${BUILD_INPUTS_URL}" -o work/build-inputs.tar.gz
+          else
+            curl --fail --location --retry 3 --silent --show-error \
+              "${BUILD_INPUTS_URL}" -o work/build-inputs.tar.gz
+          fi
+          tar -tzf work/build-inputs.tar.gz >/dev/null
+          tar -xzf work/build-inputs.tar.gz -C work
+          test -f work/nfshpr_nx2android-main/launcher/build_launcher.py
+          test -f work/deps/RunnerRecompiled-shell.apk
+          test -f work/pc-recomp/bin-android/libmepc.so
+          test -f work/pc-deps/msvcr90.dll
+          test -f work/pc-deps/msvcp90.dll
+          test -f work/pc-deps/msvcr80.dll
+          test -f work/pc-deps/rebased/PhysXLoader.dll
+          test -f work/pc-deps/rebased/PhysXCore.dll
+          test -f work/pc-deps/rebased/PhysXCooking.dll
+
+      - name: Prepare signing key
+        shell: bash
+        run: |
+          if [[ -n "${SIGNING_KEY_B64}" ]]; then
+            printf '%s' "${SIGNING_KEY_B64}" | base64 --decode > singularity-signing-key.json
+            echo "Using configured signing key (existing installs can be upgraded)."
+          else
+            echo "::warning::No SINGULARITY_SIGNING_KEY_JSON_B64 secret configured. A new key will be generated; this APK will not upgrade an install signed with a different key."
+          fi
+
+      - name: Build Docker image
+        run: docker build -f Dockerfile.android -t singularity-android-builder:local .
+
+      - name: Build ARM64 APK in Docker
+        shell: bash
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -w /src \
+            -e NFSHPR_ROOT=/src/work/nfshpr_nx2android-main \
+            -e ANDROID_NDK_HOME=/opt/android-ndk-r27c \
+            -e ANDROID_JAR=/opt/android-sdk/platforms/android-34/android.jar \
+            -e R8_JAR=/opt/r8.jar \
+            -e SINGULARITY_DEPS_ROOT=/src/work \
+            -e SHELL_APK=/src/work/deps/RunnerRecompiled-shell.apk \
+            -e NFSHPR_BASE_APK=/src/work/nfshpr_nx2android-main/apks/NeedForSpeedHotPursuitRemastered_racing_hud.apk \
+            -e EXTRA_LIBS=/src/work/nfshpr_nx2android-main/launcher/extra_libs \
+            -e SINGULARITY_SIGNING_KEY_JSON=/src/singularity-signing-key.json \
+            -e OUTPUT_APK=/src/Singularity_v0.2.15.apk \
+            singularity-android-builder:local
+
+      - name: Verify APK archive and ARM64 payload
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          apk = "Singularity_v0.2.15.apk"
+          if not os.path.isfile(apk):
+              raise SystemExit("APK was not produced")
+          with zipfile.ZipFile(apk) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt APK entry: {bad}")
+              names = set(z.namelist())
+              required = {
+                  "AndroidManifest.xml",
+                  "classes.dex",
+                  "lib/arm64-v8a/libmepcjni.so",
+                  "lib/arm64-v8a/libmepc.so",
+                  "lib/arm64-v8a/libdxvk_d3d9.so",
+              }
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit("APK missing required entries: " + ", ".join(missing))
+          print(f"APK archive OK: {os.path.getsize(apk)} bytes")
+          PY
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Singularity-Android-APK
+          path: Singularity_v0.2.15.apk
+          if-no-files-found: error
+          retention-days: 14

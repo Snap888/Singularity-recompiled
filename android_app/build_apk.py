@@ -15,27 +15,42 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PROJ = ROOT.parent
-NFSHPR = Path(r"c:\Users\cosmo\Documents\Antigravity\nfs\nfshpr_nx2android-main")
-NDK = NFSHPR / "nx2android" / "tools" / "android-ndk-r27c"
-ANDROID_JAR = NFSHPR / "nx2android" / "tools" / "android.jar"
-R8_JAR = NFSHPR / "launcher" / "tools" / "r8.jar"
-JAVA_HOME = Path(os.environ.get("JAVA_HOME", r"C:\Program Files\Microsoft\jdk-17.0.16.8-hotspot"))
-JAVAC = JAVA_HOME / "bin" / "javac.exe"
-JAVA = JAVA_HOME / "bin" / "java.exe"
-CLANG = NDK / "toolchains" / "llvm" / "prebuilt" / "windows-x86_64" / "bin" / "clang.exe"
+NFSHPR = Path(os.environ.get("NFSHPR_ROOT", str(PROJ / "work" / "nfshpr_nx2android-main")))
+NDK = Path(os.environ.get("ANDROID_NDK_HOME", str(NFSHPR / "nx2android" / "tools" / "android-ndk-r27c")))
+ANDROID_JAR = Path(os.environ.get("ANDROID_JAR", str(NFSHPR / "nx2android" / "tools" / "android.jar")))
+R8_JAR = Path(os.environ.get("R8_JAR", str(NFSHPR / "launcher" / "tools" / "r8.jar")))
+def executable(name):
+    """Resolve a tool from JAVA_HOME/PATH on Windows or Linux."""
+    suffix = ".exe" if os.name == "nt" else ""
+    java_home = os.environ.get("JAVA_HOME")
+    candidate = Path(java_home) / "bin" / (name + suffix) if java_home else None
+    if candidate and candidate.is_file():
+        return candidate
+    found = shutil.which(name)
+    if found:
+        return Path(found)
+    raise FileNotFoundError(f"{name} not found; set JAVA_HOME or add it to PATH")
 
-SHELL_APK = PROJ / "work" / "deps" / "RunnerRecompiled-shell.apk"
-NFSHPR_BASE_APK = NFSHPR / "apks" / "NeedForSpeedHotPursuitRemastered_racing_hud.apk"
-EXTRA_LIBS = NFSHPR / "launcher" / "extra_libs"
-LIBMEPC = PROJ / "work" / "pc-recomp" / "bin-android" / "libmepc.so"
-PCDEPS = PROJ / "work" / "pc-deps"
+
+JAVAC = executable("javac")
+JAVA = executable("java")
+HOST_TAG = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
+CLANG_NAME = "clang.exe" if os.name == "nt" else "clang"
+CLANG = NDK / "toolchains" / "llvm" / "prebuilt" / HOST_TAG / "bin" / CLANG_NAME
+
+DEPS_ROOT = Path(os.environ.get("SINGULARITY_DEPS_ROOT", str(PROJ / "work")))
+SHELL_APK = Path(os.environ.get("SHELL_APK", str(DEPS_ROOT / "deps" / "RunnerRecompiled-shell.apk")))
+NFSHPR_BASE_APK = Path(os.environ.get("NFSHPR_BASE_APK", str(NFSHPR / "apks" / "NeedForSpeedHotPursuitRemastered_racing_hud.apk")))
+EXTRA_LIBS = Path(os.environ.get("EXTRA_LIBS", str(NFSHPR / "launcher" / "extra_libs")))
+LIBMEPC = Path(os.environ.get("LIBMEPC", str(DEPS_ROOT / "pc-recomp" / "bin-android" / "libmepc.so")))
+PCDEPS = Path(os.environ.get("PCDEPS", str(DEPS_ROOT / "pc-deps")))
 
 BUILD_DIR = ROOT / "build"
 CLASSES_DIR = BUILD_DIR / "classes"
 DEX_DIR = BUILD_DIR / "dex"
 JNI_SO = BUILD_DIR / "libmepcjni.so"
-KEY_JSON = PROJ / "singularity-signing-key.json"
-OUT_APK = PROJ / "Singularity_v0.2.15.apk"
+KEY_JSON = Path(os.environ.get("SINGULARITY_SIGNING_KEY_JSON", str(PROJ / "singularity-signing-key.json")))
+OUT_APK = Path(os.environ.get("OUTPUT_APK", str(PROJ / "Singularity_v0.2.15.apk")))
 RES_ICONS = ROOT / "res_icons"
 ICON_ID = 0x7f010000
 
@@ -139,12 +154,44 @@ def compile_java_and_jni():
     print("Java + DEX + JNI OK!")
 
 
-def build_apk():
-    compile_java_and_jni()
-    if not LIBMEPC.is_file():
-        print(f"SKIPPING APK PACK: {LIBMEPC} not ready yet.")
-        return False
+def validate_build_inputs():
+    required = {
+        "NFSHPR launcher helper": NFSHPR / "launcher" / "build_launcher.py",
+        "Android platform android.jar": ANDROID_JAR,
+        "R8/D8 jar": R8_JAR,
+        "Android NDK clang": CLANG,
+        "RunnerRecompiled shell APK": SHELL_APK,
+        "recompiled game runtime libmepc.so": LIBMEPC,
+        "MSVC runtime msvcr90.dll": PCDEPS / "msvcr90.dll",
+        "MSVC runtime msvcp90.dll": PCDEPS / "msvcp90.dll",
+        "MSVC runtime msvcr80.dll": PCDEPS / "msvcr80.dll",
+        "PhysX runtime PhysXLoader.dll": PCDEPS / "rebased" / "PhysXLoader.dll",
+        "PhysX runtime PhysXCore.dll": PCDEPS / "rebased" / "PhysXCore.dll",
+        "PhysX runtime PhysXCooking.dll": PCDEPS / "rebased" / "PhysXCooking.dll",
+    }
+    missing = [f"{label}: {path}" for label, path in required.items() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "APK build cannot start; required inputs are missing:\n  " + "\n  ".join(missing)
+            + "\nSee docs/DOCKER_BUILD.md for the exact private archive layout."
+        )
+    with zipfile.ZipFile(SHELL_APK) as zf:
+        shell_required = (
+            "lib/arm64-v8a/libdxvk_d3d9.so",
+            "lib/arm64-v8a/libadrenotools.so",
+            "lib/arm64-v8a/libhook_impl.so",
+            "lib/arm64-v8a/libmain_hook.so",
+            "lib/arm64-v8a/libfile_redirect_hook.so",
+            "lib/arm64-v8a/libgsl_alloc_hook.so",
+        )
+        absent = [name for name in shell_required if name not in zf.namelist()]
+        if absent:
+            raise RuntimeError("RunnerRecompiled-shell.apk is missing required ARM64 libraries: " + ", ".join(absent))
 
+
+def build_apk():
+    validate_build_inputs()
+    compile_java_and_jni()
     entries = [
         ("AndroidManifest.xml", bld.axml(MANIFEST), 4),
         ("classes.dex", (DEX_DIR / "classes.dex").read_bytes(), 4),
