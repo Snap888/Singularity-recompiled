@@ -126,7 +126,7 @@ public class PcGameActivity extends Activity implements TextureView.SurfaceTextu
          * recordings but leave the physical panel black.
          */
         view = new TextureView(this);
-        view.setOpaque(false);
+        view.setOpaque(true);
         view.setSurfaceTextureListener(this);
         rootLayout.addView(view, new FrameLayout.LayoutParams(-1, -1));
         touchPad = new TouchPad(this, new TouchPad.Actions() {
