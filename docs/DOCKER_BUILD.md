@@ -42,7 +42,7 @@ ephemeral runner.
 
 Set repository variable:
 
-- `SINGULARITY_BUILD_INPUTS_URL`: direct HTTPS URL to the archive.
+- `SINGULARITY_BUILD_INPUTS_URL`: direct HTTPS URL to the archive; alternatively pass the URL in the manual workflow-dispatch input.
 
 Optional repository secrets:
 
