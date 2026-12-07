@@ -154,13 +154,44 @@ def compile_java_and_jni():
     print("Java + DEX + JNI OK!")
 
 
-def build_apk():
-    compile_java_and_jni()
-    required = [SHELL_APK, LIBMEPC, PCDEPS / "msvcr90.dll", PCDEPS / "msvcp90.dll", PCDEPS / "msvcr80.dll", PCDEPS / "rebased" / "PhysXLoader.dll", PCDEPS / "rebased" / "PhysXCore.dll", PCDEPS / "rebased" / "PhysXCooking.dll"]
-    missing = [str(p) for p in required if not p.is_file()]
+def validate_build_inputs():
+    required = {
+        "NFSHPR launcher helper": NFSHPR / "launcher" / "build_launcher.py",
+        "Android platform android.jar": ANDROID_JAR,
+        "R8/D8 jar": R8_JAR,
+        "Android NDK clang": CLANG,
+        "RunnerRecompiled shell APK": SHELL_APK,
+        "recompiled game runtime libmepc.so": LIBMEPC,
+        "MSVC runtime msvcr90.dll": PCDEPS / "msvcr90.dll",
+        "MSVC runtime msvcp90.dll": PCDEPS / "msvcp90.dll",
+        "MSVC runtime msvcr80.dll": PCDEPS / "msvcr80.dll",
+        "PhysX runtime PhysXLoader.dll": PCDEPS / "rebased" / "PhysXLoader.dll",
+        "PhysX runtime PhysXCore.dll": PCDEPS / "rebased" / "PhysXCore.dll",
+        "PhysX runtime PhysXCooking.dll": PCDEPS / "rebased" / "PhysXCooking.dll",
+    }
+    missing = [f"{label}: {path}" for label, path in required.items() if not path.is_file()]
     if missing:
-        raise FileNotFoundError("Required build inputs are missing:\n  " + "\n  ".join(missing))
+        raise FileNotFoundError(
+            "APK build cannot start; required inputs are missing:\n  " + "\n  ".join(missing)
+            + "\nSee docs/DOCKER_BUILD.md for the exact private archive layout."
+        )
+    with zipfile.ZipFile(SHELL_APK) as zf:
+        shell_required = (
+            "lib/arm64-v8a/libdxvk_d3d9.so",
+            "lib/arm64-v8a/libadrenotools.so",
+            "lib/arm64-v8a/libhook_impl.so",
+            "lib/arm64-v8a/libmain_hook.so",
+            "lib/arm64-v8a/libfile_redirect_hook.so",
+            "lib/arm64-v8a/libgsl_alloc_hook.so",
+        )
+        absent = [name for name in shell_required if name not in zf.namelist()]
+        if absent:
+            raise RuntimeError("RunnerRecompiled-shell.apk is missing required ARM64 libraries: " + ", ".join(absent))
 
+
+def build_apk():
+    validate_build_inputs()
+    compile_java_and_jni()
     entries = [
         ("AndroidManifest.xml", bld.axml(MANIFEST), 4),
         ("classes.dex", (DEX_DIR / "classes.dex").read_bytes(), 4),
