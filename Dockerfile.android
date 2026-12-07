@@ -24,7 +24,6 @@ RUN mkdir -p "${ANDROID_SDK_ROOT}/cmdline-tools" \
 # Pin the NDK revision used by the native JNI build.
 RUN curl -fsSL https://dl.google.com/android/repository/android-ndk-r27c-linux.zip -o /tmp/ndk.zip \
     && unzip -q /tmp/ndk.zip -d /opt \
-    && mv /opt/android-ndk-r27c "${ANDROID_NDK_HOME}" \
     && rm /tmp/ndk.zip
 
 # D8 is used directly by build_apk.py (no Gradle dependency).
