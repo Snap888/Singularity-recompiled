@@ -15,27 +15,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PROJ = ROOT.parent
-NFSHPR = Path(r"c:\Users\cosmo\Documents\Antigravity\nfs\nfshpr_nx2android-main")
-NDK = NFSHPR / "nx2android" / "tools" / "android-ndk-r27c"
-ANDROID_JAR = NFSHPR / "nx2android" / "tools" / "android.jar"
-R8_JAR = NFSHPR / "launcher" / "tools" / "r8.jar"
+NFSHPR = Path(os.environ.get("NFSHPR_ROOT", str(PROJ / "work" / "nfshpr_nx2android-main")))
+NDK = Path(os.environ.get("ANDROID_NDK_HOME", str(NFSHPR / "nx2android" / "tools" / "android-ndk-r27c")))
+ANDROID_JAR = Path(os.environ.get("ANDROID_JAR", str(NFSHPR / "nx2android" / "tools" / "android.jar")))
+R8_JAR = Path(os.environ.get("R8_JAR", str(NFSHPR / "launcher" / "tools" / "r8.jar")))
 JAVA_HOME = Path(os.environ.get("JAVA_HOME", r"C:\Program Files\Microsoft\jdk-17.0.16.8-hotspot"))
 JAVAC = JAVA_HOME / "bin" / "javac.exe"
 JAVA = JAVA_HOME / "bin" / "java.exe"
 CLANG = NDK / "toolchains" / "llvm" / "prebuilt" / "windows-x86_64" / "bin" / "clang.exe"
 
-SHELL_APK = PROJ / "work" / "deps" / "RunnerRecompiled-shell.apk"
-NFSHPR_BASE_APK = NFSHPR / "apks" / "NeedForSpeedHotPursuitRemastered_racing_hud.apk"
-EXTRA_LIBS = NFSHPR / "launcher" / "extra_libs"
-LIBMEPC = PROJ / "work" / "pc-recomp" / "bin-android" / "libmepc.so"
-PCDEPS = PROJ / "work" / "pc-deps"
+DEPS_ROOT = Path(os.environ.get("SINGULARITY_DEPS_ROOT", str(PROJ / "work")))\nSHELL_APK = Path(os.environ.get("SHELL_APK", str(DEPS_ROOT / "deps" / "RunnerRecompiled-shell.apk")))
+NFSHPR_BASE_APK = Path(os.environ.get("NFSHPR_BASE_APK", str(NFSHPR / "apks" / "NeedForSpeedHotPursuitRemastered_racing_hud.apk")))
+EXTRA_LIBS = Path(os.environ.get("EXTRA_LIBS", str(NFSHPR / "launcher" / "extra_libs")))
+LIBMEPC = Path(os.environ.get("LIBMEPC", str(DEPS_ROOT / "pc-recomp" / "bin-android" / "libmepc.so")))
+PCDEPS = Path(os.environ.get("PCDEPS", str(DEPS_ROOT / "pc-deps")))
 
 BUILD_DIR = ROOT / "build"
 CLASSES_DIR = BUILD_DIR / "classes"
 DEX_DIR = BUILD_DIR / "dex"
 JNI_SO = BUILD_DIR / "libmepcjni.so"
-KEY_JSON = PROJ / "singularity-signing-key.json"
-OUT_APK = PROJ / "Singularity_v0.2.15.apk"
+KEY_JSON = Path(os.environ.get("SINGULARITY_SIGNING_KEY_JSON", str(PROJ / "singularity-signing-key.json")))
+OUT_APK = Path(os.environ.get("OUTPUT_APK", str(PROJ / "Singularity_v0.2.15.apk")))
 RES_ICONS = ROOT / "res_icons"
 ICON_ID = 0x7f010000
 
@@ -141,9 +141,10 @@ def compile_java_and_jni():
 
 def build_apk():
     compile_java_and_jni()
-    if not LIBMEPC.is_file():
-        print(f"SKIPPING APK PACK: {LIBMEPC} not ready yet.")
-        return False
+    required = [SHELL_APK, LIBMEPC, PCDEPS / "msvcr90.dll", PCDEPS / "msvcp90.dll", PCDEPS / "msvcr80.dll", PCDEPS / "rebased" / "PhysXLoader.dll", PCDEPS / "rebased" / "PhysXCore.dll", PCDEPS / "rebased" / "PhysXCooking.dll"]
+    missing = [str(p) for p in required if not p.is_file()]
+    if missing:
+        raise FileNotFoundError("Required build inputs are missing:\n  " + "\n  ".join(missing))
 
     entries = [
         ("AndroidManifest.xml", bld.axml(MANIFEST), 4),
