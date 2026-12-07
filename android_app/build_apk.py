@@ -24,7 +24,8 @@ JAVAC = JAVA_HOME / "bin" / "javac.exe"
 JAVA = JAVA_HOME / "bin" / "java.exe"
 CLANG = NDK / "toolchains" / "llvm" / "prebuilt" / "windows-x86_64" / "bin" / "clang.exe"
 
-DEPS_ROOT = Path(os.environ.get("SINGULARITY_DEPS_ROOT", str(PROJ / "work")))\nSHELL_APK = Path(os.environ.get("SHELL_APK", str(DEPS_ROOT / "deps" / "RunnerRecompiled-shell.apk")))
+DEPS_ROOT = Path(os.environ.get("SINGULARITY_DEPS_ROOT", str(PROJ / "work")))
+SHELL_APK = Path(os.environ.get("SHELL_APK", str(DEPS_ROOT / "deps" / "RunnerRecompiled-shell.apk")))
 NFSHPR_BASE_APK = Path(os.environ.get("NFSHPR_BASE_APK", str(NFSHPR / "apks" / "NeedForSpeedHotPursuitRemastered_racing_hud.apk")))
 EXTRA_LIBS = Path(os.environ.get("EXTRA_LIBS", str(NFSHPR / "launcher" / "extra_libs")))
 LIBMEPC = Path(os.environ.get("LIBMEPC", str(DEPS_ROOT / "pc-recomp" / "bin-android" / "libmepc.so")))
