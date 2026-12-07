@@ -19,10 +19,24 @@ NFSHPR = Path(os.environ.get("NFSHPR_ROOT", str(PROJ / "work" / "nfshpr_nx2andro
 NDK = Path(os.environ.get("ANDROID_NDK_HOME", str(NFSHPR / "nx2android" / "tools" / "android-ndk-r27c")))
 ANDROID_JAR = Path(os.environ.get("ANDROID_JAR", str(NFSHPR / "nx2android" / "tools" / "android.jar")))
 R8_JAR = Path(os.environ.get("R8_JAR", str(NFSHPR / "launcher" / "tools" / "r8.jar")))
-JAVA_HOME = Path(os.environ.get("JAVA_HOME", r"C:\Program Files\Microsoft\jdk-17.0.16.8-hotspot"))
-JAVAC = JAVA_HOME / "bin" / "javac.exe"
-JAVA = JAVA_HOME / "bin" / "java.exe"
-CLANG = NDK / "toolchains" / "llvm" / "prebuilt" / "windows-x86_64" / "bin" / "clang.exe"
+def executable(name):
+    """Resolve a tool from JAVA_HOME/PATH on Windows or Linux."""
+    suffix = ".exe" if os.name == "nt" else ""
+    java_home = os.environ.get("JAVA_HOME")
+    candidate = Path(java_home) / "bin" / (name + suffix) if java_home else None
+    if candidate and candidate.is_file():
+        return candidate
+    found = shutil.which(name)
+    if found:
+        return Path(found)
+    raise FileNotFoundError(f"{name} not found; set JAVA_HOME or add it to PATH")
+
+
+JAVAC = executable("javac")
+JAVA = executable("java")
+HOST_TAG = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
+CLANG_NAME = "clang.exe" if os.name == "nt" else "clang"
+CLANG = NDK / "toolchains" / "llvm" / "prebuilt" / HOST_TAG / "bin" / CLANG_NAME
 
 DEPS_ROOT = Path(os.environ.get("SINGULARITY_DEPS_ROOT", str(PROJ / "work")))
 SHELL_APK = Path(os.environ.get("SHELL_APK", str(DEPS_ROOT / "deps" / "RunnerRecompiled-shell.apk")))
