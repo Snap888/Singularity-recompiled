@@ -1,0 +1,34 @@
+# Reproducible Linux toolchain for the Singularity Android ARM64 APK.
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    ANDROID_HOME=/opt/android-sdk \
+    ANDROID_NDK_HOME=/opt/android-ndk-r27c \
+    JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
+    PATH=/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:/opt/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin:/usr/lib/jvm/java-17-openjdk-amd64/bin:$PATH
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl unzip zip python3 openjdk-17-jdk-headless \
+    && rm -rf /var/lib/apt/lists/*
+
+# Android command-line tools + API 34 platform.
+RUN mkdir -p "${ANDROID_SDK_ROOT}/cmdline-tools" \
+    && curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip \
+    && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_SDK_ROOT}/cmdline-tools" \
+    && mv "${ANDROID_SDK_ROOT}/cmdline-tools/cmdline-tools" "${ANDROID_SDK_ROOT}/cmdline-tools/latest" \
+    && rm /tmp/cmdline-tools.zip \
+    && yes | sdkmanager --sdk_root="${ANDROID_SDK_ROOT}" --licenses >/dev/null \
+    && sdkmanager --sdk_root="${ANDROID_SDK_ROOT}" "platforms;android-34" "platform-tools"
+
+# Pin the NDK revision used by the native JNI build.
+RUN curl -fsSL https://dl.google.com/android/repository/android-ndk-r27c-linux.zip -o /tmp/ndk.zip \
+    && unzip -q /tmp/ndk.zip -d /opt \
+    && mv /opt/android-ndk-r27c "${ANDROID_NDK_HOME}" \
+    && rm /tmp/ndk.zip
+
+# D8 is used directly by build_apk.py (no Gradle dependency).
+RUN curl -fsSL https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.3.37/r8-8.3.37.jar -o /opt/r8.jar
+
+WORKDIR /src
+CMD ["python3", "android_app/build_apk.py"]
