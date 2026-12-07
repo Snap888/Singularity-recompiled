@@ -2,6 +2,11 @@ name: Android APK (Docker)
 
 on:
   workflow_dispatch:
+    inputs:
+      build_inputs_url:
+        description: "Private HTTPS URL to singularity-build-inputs.tar.gz (optional if repository variable is set)"
+        required: false
+        type: string
   push:
     branches: [main, "ci/**"]
     paths:
@@ -27,7 +32,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      BUILD_INPUTS_URL: ${{ vars.SINGULARITY_BUILD_INPUTS_URL }}
+      BUILD_INPUTS_URL: ${{ inputs.build_inputs_url || vars.SINGULARITY_BUILD_INPUTS_URL }}
       BUILD_INPUTS_TOKEN: ${{ secrets.SINGULARITY_BUILD_INPUTS_TOKEN }}
       SIGNING_KEY_B64: ${{ secrets.SINGULARITY_SIGNING_KEY_JSON_B64 }}
 
